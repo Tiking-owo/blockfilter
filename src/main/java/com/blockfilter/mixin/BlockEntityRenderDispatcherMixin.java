@@ -20,7 +20,7 @@ public class BlockEntityRenderDispatcherMixin {
             boolean checkDistance,
             CallbackInfoReturnable<S> cir
     ) {
-        if (BlockFilterConfig.shouldHide(blockEntity.getBlockState())) {
+        if (BlockFilterConfig.shouldHide(blockEntity.getBlockState(), blockEntity.getBlockPos())) {
             cir.setReturnValue(null);
         }
     }

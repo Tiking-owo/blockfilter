@@ -23,13 +23,24 @@ public abstract class SodiumBlockRendererMixin {
             BlockPos origin,
             CallbackInfo ci
     ) {
-        if (BlockFilterConfig.shouldHide(state)) {
+        if (BlockFilterConfig.shouldHide(state, pos)) {
             ci.cancel();
         }
     }
 
     @Inject(method = "processQuad", at = @At("HEAD"))
-    private void blockfilter$onProcessQuad(@Coerce Object quad, CallbackInfo ci) {
-        SodiumHelper.handleProcessQuad(this, quad);
+    private void blockfilter$onProcessQuadHead(@Coerce Object quad, CallbackInfo ci) {
+        SodiumHelper.onProcessQuadHead(this, quad);
+    }
+
+    @Inject(
+            method = "processQuad",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline/BlockRenderer;bufferQuad(Lnet/caffeinemc/mods/sodium/client/render/model/MutableQuadViewImpl;[FLnet/caffeinemc/mods/sodium/client/render/chunk/terrain/material/Material;)V"
+            )
+    )
+    private void blockfilter$onBeforeBufferQuad(@Coerce Object quad, CallbackInfo ci) {
+        SodiumHelper.onBeforeBufferQuad(this, quad);
     }
 }

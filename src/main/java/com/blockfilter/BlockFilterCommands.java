@@ -95,13 +95,36 @@ public final class BlockFilterCommands {
                             return 1;
                         })))
                 .then(ClientCommands.literal("alpha")
-                        .then(ClientCommands.argument("value", IntegerArgumentType.integer(10, 255))
+                        .then(ClientCommands.argument("percent", IntegerArgumentType.integer(0, 100))
                                 .executes(ctx -> {
-                                    int alpha = IntegerArgumentType.getInteger(ctx, "value");
-                                    BlockFilterConfig.setTranslucentAlpha(alpha);
-                                    ctx.getSource().sendFeedback(Component.literal("§6[BlockFilter] §f半透明不透明度设为: §b" + alpha));
+                                    int percent = IntegerArgumentType.getInteger(ctx, "percent");
+                                    BlockFilterConfig.setTranslucentPercent(percent);
+                                    ctx.getSource().sendFeedback(Component.literal("§6[BlockFilter] §f半透明不透明度设为: §b" + percent + "%"));
                                     return 1;
                                 })))
+                .then(ClientCommands.literal("y")
+                        .then(ClientCommands.literal("off").executes(ctx -> {
+                            BlockFilterConfig.setYFilterEnabled(false);
+                            ctx.getSource().sendFeedback(Component.literal("§6[BlockFilter] §f高度过滤已§c关闭"));
+                            return 1;
+                        }))
+                        .then(ClientCommands.argument("minY", IntegerArgumentType.integer(-2048, 2048))
+                                .executes(ctx -> {
+                                    int y = IntegerArgumentType.getInteger(ctx, "minY");
+                                    BlockFilterConfig.setYRange(y, y);
+                                    ctx.getSource().sendFeedback(Component.literal("§6[BlockFilter] §f仅显示高度: §bY=" + y));
+                                    return 1;
+                                })
+                                .then(ClientCommands.argument("maxY", IntegerArgumentType.integer(-2048, 2048))
+                                        .executes(ctx -> {
+                                            int y1 = IntegerArgumentType.getInteger(ctx, "minY");
+                                            int y2 = IntegerArgumentType.getInteger(ctx, "maxY");
+                                            BlockFilterConfig.setYRange(y1, y2);
+                                            ctx.getSource().sendFeedback(Component.literal(
+                                                    "§6[BlockFilter] §f显示高度范围: §bY=" + BlockFilterConfig.getMinY() + "~" + BlockFilterConfig.getMaxY()
+                                            ));
+                                            return 1;
+                                        }))))
                 .then(ClientCommands.literal("add")
                         .executes(ctx -> addLookedAtBlock(ctx.getSource()))
                         .then(ClientCommands.argument("block", StringArgumentType.greedyString())

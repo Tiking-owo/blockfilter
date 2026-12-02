@@ -1,7 +1,6 @@
 package com.blockfilter.mixin;
 
 import com.blockfilter.BlockFilterConfig;
-import com.mojang.blaze3d.vertex.QuadInstance;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
@@ -18,6 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ModelBlockRenderer.class)
 public class ModelBlockRendererMixin {
+    private static final int FULL_BRIGHT = 0x00F000F0;
+
     @Inject(method = "tesselateBlock", at = @At("HEAD"), cancellable = true)
     private void blockfilter$onTesselateBlock(
             BlockQuadOutput output,
@@ -31,13 +32,13 @@ public class ModelBlockRendererMixin {
             long seed,
             CallbackInfo ci
     ) {
-        if (BlockFilterConfig.shouldHide(state)) {
+        if (BlockFilterConfig.shouldHide(state, pos)) {
             ci.cancel();
         }
     }
 
     @ModifyVariable(method = "tesselateBlock", at = @At("HEAD"), argsOnly = true, ordinal = 0)
-    private BlockQuadOutput blockfilter$modifyOutputForTranslucent(
+    private BlockQuadOutput blockfilter$modifyOutput(
             BlockQuadOutput output,
             BlockQuadOutput ignoredOutput,
             float x,
@@ -49,17 +50,26 @@ public class ModelBlockRendererMixin {
             BlockStateModel model,
             long seed
     ) {
-        if (!BlockFilterConfig.shouldMakeTranslucent(state)) {
+        if (!BlockFilterConfig.isEnabled()) {
             return output;
         }
-        int alpha = BlockFilterConfig.getTranslucentAlpha() & 0xFF;
-        return (qx, qy, qz, quad, quadInstance) -> {
-            for (int i = 0; i < 4; i++) {
-                int color = quadInstance.getColor(i);
-                quadInstance.setColor(i, (color & 0x00FFFFFF) | (alpha << 24));
-            }
-            output.put(qx, qy, qz, quad, quadInstance);
-        };
+        if (BlockFilterConfig.shouldMakeTranslucent(state, pos)) {
+            int alpha = BlockFilterConfig.getTranslucentAlpha() & 0xFF;
+            return (qx, qy, qz, quad, quadInstance) -> {
+                for (int i = 0; i < 4; i++) {
+                    int color = quadInstance.getColor(i);
+                    quadInstance.setColor(i, (color & 0x00FFFFFF) | (alpha << 24));
+                }
+                output.put(qx, qy, qz, quad, quadInstance);
+            };
+        }
+        if (!BlockFilterConfig.shouldFilter(state, pos)) {
+            return (qx, qy, qz, quad, quadInstance) -> {
+                quadInstance.setLightCoords(FULL_BRIGHT);
+                output.put(qx, qy, qz, quad, quadInstance);
+            };
+        }
+        return output;
     }
 
     @Inject(method = "shouldRenderFace", at = @At("HEAD"), cancellable = true)
@@ -73,9 +83,10 @@ public class ModelBlockRendererMixin {
         if (!BlockFilterConfig.isEnabled()) {
             return;
         }
-        if (!BlockFilterConfig.shouldFilter(state)) {
+        BlockPos selfPos = neighborPos.relative(direction.getOpposite());
+        if (!BlockFilterConfig.shouldFilter(state, selfPos)) {
             BlockState neighborState = level.getBlockState(neighborPos);
-            if (BlockFilterConfig.shouldFilter(neighborState)) {
+            if (BlockFilterConfig.shouldFilter(neighborState, neighborPos)) {
                 cir.setReturnValue(true);
             }
         }

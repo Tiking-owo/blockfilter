@@ -22,7 +22,7 @@ public class FluidRendererMixin {
             FluidState fluidState,
             CallbackInfo ci
     ) {
-        if (BlockFilterConfig.shouldHide(blockState)) {
+        if (BlockFilterConfig.shouldHide(blockState, pos)) {
             ci.cancel();
         }
     }

@@ -28,7 +28,7 @@ public class SodiumFluidRendererMixin {
             @Coerce Object fluidModel,
             CallbackInfo ci
     ) {
-        if (BlockFilterConfig.shouldHide(blockState)) {
+        if (BlockFilterConfig.shouldHide(blockState, pos)) {
             ci.cancel();
         }
     }

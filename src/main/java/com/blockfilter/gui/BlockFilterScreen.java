@@ -30,12 +30,15 @@ import java.util.Locale;
 
 public class BlockFilterScreen extends Screen {
     private final Screen parent;
+    private EditBox alphaBox;
+    private EditBox minYBox;
+    private EditBox maxYBox;
     private EditBox searchBox;
     private BlockListWidget blockList;
     private Button toggleButton;
     private Button modeButton;
-    private Button alphaButton;
     private Button viewFilterButton;
+    private Button yToggleButton;
     private Button toggleKeyButton;
     private Button guiKeyButton;
     private Button focusKeyButton;
@@ -56,45 +59,51 @@ public class BlockFilterScreen extends Screen {
 
     @Override
     protected void init() {
-        int topY = 24;
+        int topY = 22;
         int btnHeight = 20;
         int centerX = this.width / 2;
 
-        // Row 1: Toggle, Mode, Alpha, View Filter
+        // Row 1: Toggle, Mode, Alpha (0-100 input), View Filter
         toggleButton = Button.builder(getToggleLabel(), btn -> {
             BlockFilterConfig.toggleEnabled();
             btn.setMessage(getToggleLabel());
-        }).bounds(centerX - 185, topY, 90, btnHeight).build();
+        }).bounds(centerX - 185, topY, 85, btnHeight).build();
         this.addRenderableWidget(toggleButton);
 
         modeButton = Button.builder(getModeLabel(), btn -> {
             BlockFilterConfig.toggleMode();
             btn.setMessage(getModeLabel());
-            alphaButton.active = BlockFilterConfig.getMode() == BlockFilterConfig.FilterMode.TRANSLUCENT;
-        }).bounds(centerX - 90, topY, 95, btnHeight).build();
+        }).bounds(centerX - 96, topY, 96, btnHeight).build();
         this.addRenderableWidget(modeButton);
 
-        alphaButton = Button.builder(getAlphaLabel(), btn -> {
-            int current = BlockFilterConfig.getTranslucentAlpha();
-            int next = current + 30;
-            if (next > 220) {
-                next = 25;
+        alphaBox = new EditBox(this.font, centerX + 4, topY, 86, btnHeight, Component.literal("不透明度 0~100"));
+        alphaBox.setHint(Component.literal("§7透明度 0-100"));
+        alphaBox.setMaxLength(3);
+        alphaBox.setValue(String.valueOf(BlockFilterConfig.getTranslucentPercent()));
+        alphaBox.setResponder(val -> {
+            String trimmed = val.trim();
+            if (trimmed.isEmpty()) {
+                return;
             }
-            BlockFilterConfig.setTranslucentAlpha(next);
-            btn.setMessage(getAlphaLabel());
-        }).bounds(centerX + 10, topY, 85, btnHeight).build();
-        alphaButton.active = BlockFilterConfig.getMode() == BlockFilterConfig.FilterMode.TRANSLUCENT;
-        this.addRenderableWidget(alphaButton);
+            try {
+                int parsed = Integer.parseInt(trimmed);
+                if (parsed >= 0 && parsed <= 100) {
+                    BlockFilterConfig.setTranslucentPercent(parsed);
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        });
+        this.addRenderableWidget(alphaBox);
 
         viewFilterButton = Button.builder(getViewFilterLabel(), btn -> {
             showOnlySelected = !showOnlySelected;
             btn.setMessage(getViewFilterLabel());
             refreshList();
-        }).bounds(centerX + 100, topY, 85, btnHeight).build();
+        }).bounds(centerX + 94, topY, 91, btnHeight).build();
         this.addRenderableWidget(viewFilterButton);
 
         // Row 2: Keybind buttons (Toggle, GUI, Focus Looked)
-        int row2Y = topY + 24;
+        int row2Y = topY + 23;
         toggleKeyButton = Button.builder(getKeyButtonLabel("开关", BlockFilterClient.getToggleKey()), btn -> {
             listeningKey = BlockFilterClient.getToggleKey();
             updateKeyButtonLabels();
@@ -113,9 +122,33 @@ public class BlockFilterScreen extends Screen {
         }).bounds(centerX + 65, row2Y, 120, btnHeight).build();
         this.addRenderableWidget(focusKeyButton);
 
-        // Row 3: Search & Clear
-        int row3Y = row2Y + 24;
-        searchBox = new EditBox(this.font, centerX - 185, row3Y, 295, 20, Component.literal("搜索方块名称或 ID..."));
+        // Row 3: Y-Axis Height Filter (Toggle, minY, maxY, Apply)
+        int row3Y = row2Y + 23;
+        yToggleButton = Button.builder(getYToggleLabel(), btn -> {
+            BlockFilterConfig.toggleYFilter();
+            btn.setMessage(getYToggleLabel());
+        }).bounds(centerX - 185, row3Y, 85, btnHeight).build();
+        this.addRenderableWidget(yToggleButton);
+
+        minYBox = new EditBox(this.font, centerX - 96, row3Y, 105, btnHeight, Component.literal("最低Y"));
+        minYBox.setHint(Component.literal("§7Y起 (如35或40)"));
+        minYBox.setMaxLength(6);
+        minYBox.setValue(String.valueOf(BlockFilterConfig.getMinY()));
+        this.addRenderableWidget(minYBox);
+
+        maxYBox = new EditBox(this.font, centerX + 13, row3Y, 105, btnHeight, Component.literal("最高Y"));
+        maxYBox.setHint(Component.literal("§7Y止 (可空或50)"));
+        maxYBox.setMaxLength(6);
+        maxYBox.setValue(String.valueOf(BlockFilterConfig.getMaxY()));
+        this.addRenderableWidget(maxYBox);
+
+        Button applyYBtn = Button.builder(Component.literal("应用高度"), btn -> applyYRangeFromBoxes())
+                .bounds(centerX + 122, row3Y, 63, btnHeight).build();
+        this.addRenderableWidget(applyYBtn);
+
+        // Row 4: Search & Clear
+        int row4Y = row3Y + 23;
+        searchBox = new EditBox(this.font, centerX - 185, row4Y, 295, 20, Component.literal("搜索方块名称或 ID..."));
         searchBox.setHint(Component.literal("§7搜索方块名称或 ID (例如: 钻石 / diamond_ore)..."));
         searchBox.setResponder(query -> refreshList());
         this.addRenderableWidget(searchBox);
@@ -124,12 +157,12 @@ public class BlockFilterScreen extends Screen {
             BlockFilterConfig.clearBlocks();
             viewFilterButton.setMessage(getViewFilterLabel());
             refreshList();
-        }).bounds(centerX + 115, row3Y, 70, 20).build();
+        }).bounds(centerX + 115, row4Y, 70, 20).build();
         this.addRenderableWidget(clearBtn);
 
         // Block List
-        int listTop = row3Y + 25;
-        int listBottom = this.height - 34;
+        int listTop = row4Y + 24;
+        int listBottom = this.height - 32;
         int listHeight = Math.max(40, listBottom - listTop);
         blockList = new BlockListWidget(this.minecraft, this.width, listHeight, listTop, 24);
         this.addRenderableWidget(blockList);
@@ -158,6 +191,23 @@ public class BlockFilterScreen extends Screen {
         this.setInitialFocus(searchBox);
     }
 
+    private void applyYRangeFromBoxes() {
+        String minText = minYBox != null ? minYBox.getValue().trim() : "";
+        String maxText = maxYBox != null ? maxYBox.getValue().trim() : "";
+        if (minText.isEmpty() && maxText.isEmpty()) {
+            return;
+        }
+        try {
+            int y1 = minText.isEmpty() ? Integer.parseInt(maxText) : Integer.parseInt(minText);
+            int y2 = maxText.isEmpty() ? y1 : Integer.parseInt(maxText);
+            BlockFilterConfig.setYRange(y1, y2);
+            minYBox.setValue(String.valueOf(BlockFilterConfig.getMinY()));
+            maxYBox.setValue(String.valueOf(BlockFilterConfig.getMaxY()));
+            yToggleButton.setMessage(getYToggleLabel());
+        } catch (NumberFormatException ignored) {
+        }
+    }
+
     private Component getToggleLabel() {
         return Component.literal(BlockFilterConfig.isEnabled() ? "§a状态: 开启" : "§c状态: 关闭");
     }
@@ -168,8 +218,8 @@ public class BlockFilterScreen extends Screen {
                 : "模式: 半透明");
     }
 
-    private Component getAlphaLabel() {
-        return Component.literal("透明度: " + BlockFilterConfig.getTranslucentAlpha());
+    private Component getYToggleLabel() {
+        return Component.literal(BlockFilterConfig.isYFilterEnabled() ? "§a高度: 开启" : "§7高度: 关闭");
     }
 
     private Component getViewFilterLabel() {
@@ -266,7 +316,7 @@ public class BlockFilterScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        graphics.centeredText(this.font, this.title, this.width / 2, 8, 0xFFFFFFFF);
+        graphics.centeredText(this.font, this.title, this.width / 2, 7, 0xFFFFFFFF);
     }
 
     @Override

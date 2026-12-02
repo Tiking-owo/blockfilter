@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
@@ -35,7 +36,10 @@ public final class BlockFilterConfig {
 
     private static volatile boolean enabled = false;
     private static volatile FilterMode mode = FilterMode.HIDE;
-    private static volatile int translucentAlpha = 45;
+    private static volatile int translucentPercent = 25;
+    private static volatile boolean yFilterEnabled = false;
+    private static volatile int minY = -64;
+    private static volatile int maxY = 320;
     private static volatile Set<Block> visibleBlocks = Collections.emptySet();
 
     private BlockFilterConfig() {
@@ -81,16 +85,62 @@ public final class BlockFilterConfig {
         return next;
     }
 
-    public static int getTranslucentAlpha() {
-        return translucentAlpha;
+    public static int getTranslucentPercent() {
+        return translucentPercent;
     }
 
-    public static void setTranslucentAlpha(int alpha) {
-        int clamped = Math.max(10, Math.min(255, alpha));
-        if (translucentAlpha != clamped) {
-            translucentAlpha = clamped;
+    public static void setTranslucentPercent(int percent) {
+        int clamped = Math.max(0, Math.min(100, percent));
+        if (translucentPercent != clamped) {
+            translucentPercent = clamped;
             save();
             if (enabled && mode == FilterMode.TRANSLUCENT) {
+                reloadChunks();
+            }
+        }
+    }
+
+    public static int getTranslucentAlpha() {
+        return (int) Math.round(translucentPercent * 2.55);
+    }
+
+    public static boolean isYFilterEnabled() {
+        return yFilterEnabled;
+    }
+
+    public static void setYFilterEnabled(boolean value) {
+        if (yFilterEnabled != value) {
+            yFilterEnabled = value;
+            save();
+            if (enabled) {
+                reloadChunks();
+            }
+        }
+    }
+
+    public static boolean toggleYFilter() {
+        boolean next = !yFilterEnabled;
+        setYFilterEnabled(next);
+        return next;
+    }
+
+    public static int getMinY() {
+        return minY;
+    }
+
+    public static int getMaxY() {
+        return maxY;
+    }
+
+    public static void setYRange(int y1, int y2) {
+        int nextMin = Math.min(y1, y2);
+        int nextMax = Math.max(y1, y2);
+        if (minY != nextMin || maxY != nextMax || !yFilterEnabled) {
+            minY = nextMin;
+            maxY = nextMax;
+            yFilterEnabled = true;
+            save();
+            if (enabled) {
                 reloadChunks();
             }
         }
@@ -178,18 +228,41 @@ public final class BlockFilterConfig {
     }
 
     public static boolean shouldFilter(BlockState state) {
+        return shouldFilter(state, null);
+    }
+
+    public static boolean shouldFilter(BlockState state, BlockPos pos) {
         if (!enabled || state == null || state.isAir()) {
             return false;
         }
-        return !visibleBlocks.contains(state.getBlock());
+        Set<Block> selected = visibleBlocks;
+        boolean hasBlockFilter = !selected.isEmpty();
+        boolean hasYFilter = yFilterEnabled;
+        if (!hasBlockFilter && !hasYFilter) {
+            return false;
+        }
+        boolean blockMatches = !hasBlockFilter || selected.contains(state.getBlock());
+        boolean yMatches = !hasYFilter || pos == null || (pos.getY() >= minY && pos.getY() <= maxY);
+        return !(blockMatches && yMatches);
+    }
+
+    public static boolean shouldHide(BlockState state, BlockPos pos) {
+        if (!shouldFilter(state, pos)) {
+            return false;
+        }
+        return mode == FilterMode.HIDE || (mode == FilterMode.TRANSLUCENT && translucentPercent <= 0);
     }
 
     public static boolean shouldHide(BlockState state) {
-        return mode == FilterMode.HIDE && shouldFilter(state);
+        return shouldHide(state, null);
+    }
+
+    public static boolean shouldMakeTranslucent(BlockState state, BlockPos pos) {
+        return mode == FilterMode.TRANSLUCENT && translucentPercent > 0 && shouldFilter(state, pos);
     }
 
     public static boolean shouldMakeTranslucent(BlockState state) {
-        return mode == FilterMode.TRANSLUCENT && shouldFilter(state);
+        return shouldMakeTranslucent(state, null);
     }
 
     public static void reloadChunks() {
@@ -227,8 +300,17 @@ public final class BlockFilterConfig {
                     mode = FilterMode.HIDE;
                 }
             }
-            if (obj.has("translucentAlpha")) {
-                translucentAlpha = Math.max(10, Math.min(255, obj.get("translucentAlpha").getAsInt()));
+            if (obj.has("translucentPercent")) {
+                translucentPercent = Math.max(0, Math.min(100, obj.get("translucentPercent").getAsInt()));
+            }
+            if (obj.has("yFilterEnabled")) {
+                yFilterEnabled = obj.get("yFilterEnabled").getAsBoolean();
+            }
+            if (obj.has("minY")) {
+                minY = obj.get("minY").getAsInt();
+            }
+            if (obj.has("maxY")) {
+                maxY = obj.get("maxY").getAsInt();
             }
             Set<Block> loaded = new HashSet<>();
             if (obj.has("blocks") && obj.get("blocks").isJsonArray()) {
@@ -253,7 +335,10 @@ public final class BlockFilterConfig {
         JsonObject obj = new JsonObject();
         obj.addProperty("enabled", enabled);
         obj.addProperty("mode", mode.name());
-        obj.addProperty("translucentAlpha", translucentAlpha);
+        obj.addProperty("translucentPercent", translucentPercent);
+        obj.addProperty("yFilterEnabled", yFilterEnabled);
+        obj.addProperty("minY", minY);
+        obj.addProperty("maxY", maxY);
 
         List<String> ids = new ArrayList<>();
         for (Block block : visibleBlocks) {

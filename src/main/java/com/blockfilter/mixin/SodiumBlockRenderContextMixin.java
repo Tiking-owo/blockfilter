@@ -29,9 +29,10 @@ public class SodiumBlockRenderContextMixin {
         if (!BlockFilterConfig.isEnabled() || direction == null || this.level == null || this.pos == null) {
             return;
         }
-        if (!BlockFilterConfig.shouldFilter(this.state)) {
-            BlockState neighbor = this.level.getBlockState(this.pos.relative(direction));
-            if (BlockFilterConfig.shouldFilter(neighbor)) {
+        if (!BlockFilterConfig.shouldFilter(this.state, this.pos)) {
+            BlockPos neighborPos = this.pos.relative(direction);
+            BlockState neighbor = this.level.getBlockState(neighborPos);
+            if (BlockFilterConfig.shouldFilter(neighbor, neighborPos)) {
                 cir.setReturnValue(false);
             }
         }
