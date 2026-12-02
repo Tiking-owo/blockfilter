@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "blockfilter",
+  "version": "${version}",
+  "name": "Block Filter",
+  "description": "Filter and show only selected blocks while hiding or making other blocks translucent.",
+  "authors": [
+    "Tiking-owo"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Tiking-owo",
+    "sources": "https://github.com/Tiking-owo/blockfilter"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.blockfilter.BlockFilterClient"
+    ]
+  },
+  "mixins": [
+    "blockfilter.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

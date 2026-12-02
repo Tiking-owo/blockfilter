@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "com.blockfilter.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "BlockMixin",
+    "ModelBlockRendererMixin",
+    "FluidRendererMixin",
+    "BlockEntityRenderDispatcherMixin",
+    "SodiumBlockRendererMixin",
+    "SodiumBlockRenderContextMixin",
+    "SodiumFluidRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

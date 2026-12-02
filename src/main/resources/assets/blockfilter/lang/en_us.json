@@ -1,0 +1,6 @@
+{
+  "key.category.blockfilter.category": "Block Filter",
+  "key.blockfilter.toggle": "Toggle Block Filter",
+  "key.blockfilter.gui": "Open Block Filter GUI",
+  "key.blockfilter.focus_looked": "Focus Only Looked-At Block"
+}
